@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMI Core Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --cyan: #00f2fe;
+            --cyan-dim: rgba(0, 242, 254, 0.6);
+            --pink: #ff007f;
+            --bg: #020a12;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--bg);
+            font-family: 'Orbitron', monospace;
+            color: #fff;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ── SCENE CONTAINER ── */
+        .scene {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ── FLOOR ── */
+        .floor {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 42%;
+            background: linear-gradient(to bottom, transparent 0%, rgba(0,10,20,0.95) 100%);
+            overflow: hidden;
+        }
+
+        .floor-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,242,254,0.12) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,242,254,0.12) 1px, transparent 1px);
+            background-size: 60px 60px;
+            transform: perspective(600px) rotateX(70deg) translateY(-30px);
+            transform-origin: top center;
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, transparent 85%);
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, transparent 85%);
+        }
+
+        /* Glowing platform base */
+        .platform {
+            position: absolute;
+            bottom: 28%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 680px;
+            height: 14px;
+            background: linear-gradient(90deg,
+                transparent 0%,
+                rgba(0,242,254,0.15) 15%,
+                rgba(0,242,254,0.5) 40%,
+                rgba(0,242,254,0.7) 50%,
+                rgba(0,242,254,0.5) 60%,
+                rgba(0,242,254,0.15) 85%,
+                transparent 100%
+            );
+            border-radius: 50%;
+            filter: blur(4px);
+        }
+
+        .platform-solid {
+            position: absolute;
+            bottom: 28%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            height: 6px;
+            background: rgba(0,242,254,0.4);
+            border-radius: 50%;
+            filter: blur(1px);
+            box-shadow: 0 0 30px rgba(0,242,254,0.6), 0 0 60px rgba(0,242,254,0.2);
+        }
+
+        /* ── SERVER RACKS — LEFT & RIGHT ── */
+        .racks {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 30%;
+            display: flex;
+            align-items: stretch;
+            overflow: hidden;
+        }
+
+        .racks.left  {
+            left: 0;
+            background: linear-gradient(to right,
+                rgba(0,15,30,0.98) 0%,
+                rgba(0,20,40,0.7) 60%,
+                transparent 100%
+            );
+            transform: perspective(900px) rotateY(18deg);
+            transform-origin: left center;
+        }
+
+        .racks.right {
+            right: 0;
+            background: linear-gradient(to left,
+                rgba(15,5,25,0.98) 0%,
+                rgba(20,5,35,0.7) 60%,
+                transparent 100%
+            );
+            transform: perspective(900px) rotateY(-18deg);
+            transform-origin: right center;
+        }
+
+        .rack-column {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            padding: 20px 6px;
+            flex: 1;
+        }
+
+        .rack-unit {
+            flex: 1;
+            border-radius: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Left racks = cyan */
+        .racks.left .rack-unit {
+            background: rgba(0, 30, 50, 0.8);
+            border-left: 2px solid rgba(0,242,254,0.3);
+            border-top: 1px solid rgba(0,242,254,0.1);
+        }
+
+        .racks.left .rack-unit::after {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: var(--cyan);
+            opacity: 0;
+            box-shadow: 0 0 8px var(--cyan);
+            animation: rackBlink var(--dur, 3s) ease-in-out infinite;
+            animation-delay: var(--del, 0s);
+        }
+
+        /* Right racks = pink/purple */
+        .racks.right .rack-unit {
+            background: rgba(20, 5, 35, 0.8);
+            border-right: 2px solid rgba(180,0,120,0.3);
+            border-top: 1px solid rgba(180,0,120,0.1);
+        }
+
+        .racks.right .rack-unit::after {
+            content: '';
+            position: absolute;
+            right: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: var(--pink);
+            opacity: 0;
+            box-shadow: 0 0 8px var(--pink);
+            animation: rackBlink var(--dur, 3s) ease-in-out infinite;
+            animation-delay: var(--del, 0s);
+        }
+
+        @keyframes rackBlink {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 0.9; }
+        }
+
+        /* Horizontal scan lines on racks */
+        .rack-unit .scan {
+            position: absolute;
+            left: 0; right: 0;
+            height: 1px;
+            background: rgba(0,242,254,0.4);
+            top: 0;
+            animation: scanDown var(--sdur, 4s) linear infinite;
+            animation-delay: var(--sdel, 0s);
+        }
+
+        .racks.right .rack-unit .scan {
+            background: rgba(200,0,150,0.4);
+        }
+
+        @keyframes scanDown {
+            0%   { top: 0%; opacity: 0.8; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* ── CURVED HOLOGRAPHIC SCREEN ── */
+        .screen-wrap {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0;
+        }
+
+        /* The curved glass panel — CSS-only arc */
+        .holo-screen {
+            position: relative;
+            width: min(700px, 88vw);
+            padding: 55px 60px 50px;
+            text-align: center;
+
+            /* Curved glass feel */
+            background: 
+                radial-gradient(ellipse 100% 60% at 50% 0%, rgba(0,120,160,0.18) 0%, transparent 60%),
+                linear-gradient(170deg, rgba(0,50,80,0.25) 0%, rgba(5,15,35,0.15) 100%);
+            border: 1px solid rgba(0,242,254,0.2);
+            border-radius: 12px 12px 8px 8px;
+
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+
+            box-shadow:
+                0 0 0 1px rgba(0,242,254,0.08) inset,
+                0 -1px 0 rgba(0,242,254,0.4) inset,
+                0 40px 100px rgba(0,0,0,0.6),
+                0 0 80px rgba(0,100,140,0.15);
+
+            /* Subtle curve distortion via border-radius */
+            border-radius: 40% 40% 8px 8px / 12px 12px 8px 8px;
+        }
+
+        /* Top glowing edge (glass rim) */
+        .holo-screen::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 8%; right: 8%;
+            height: 2px;
+            background: linear-gradient(90deg,
+                transparent,
+                rgba(0,242,254,0.3) 20%,
+                rgba(255,255,255,0.7) 50%,
+                rgba(0,242,254,0.3) 80%,
+                transparent
+            );
+            border-radius: 100%;
+        }
+
+        /* Floating HUD data — left side */
+        .hud-left {
+            position: absolute;
+            left: -160px; top: 20px;
+            width: 150px;
+            opacity: 0.5;
+            animation: hudFloat 6s ease-in-out infinite;
+        }
+
+        /* Floating HUD data — right side */
+        .hud-right {
+            position: absolute;
+            right: -160px; top: 20px;
+            width: 150px;
+            opacity: 0.5;
+            animation: hudFloat 6s ease-in-out infinite reverse;
+        }
+
+        @keyframes hudFloat {
+            0%, 100% { transform: translateY(0); }
+            50%       { transform: translateY(-10px); }
+        }
+
+        .hud-panel {
+            background: rgba(0,20,40,0.6);
+            border: 1px solid rgba(0,242,254,0.2);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 8px;
+        }
+
+        .hud-line {
+            height: 2px;
+            border-radius: 2px;
+            background: rgba(0,242,254,0.6);
+            margin: 4px 0;
+        }
+
+        /* Waveform SVG */
+        .waveform {
+            width: 100%;
+            height: 40px;
+            opacity: 0.7;
+        }
+
+        /* ── TITLE ── */
+        .main-title {
+            font-family: 'Orbitron', monospace;
+            font-size: clamp(42px, 7vw, 82px);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+
+            background: linear-gradient(135deg, #ffffff 0%, #a0f8ff 40%, #00f2fe 70%, #00c8d4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+
+            filter: drop-shadow(0 0 30px rgba(0,242,254,0.5));
+            animation: titleBreath 4s ease-in-out infinite;
+            position: relative;
+            z-index: 2;
+        }
+
+        @keyframes titleBreath {
+            0%, 100% { filter: drop-shadow(0 0 25px rgba(0,242,254,0.45)); }
+            50%       { filter: drop-shadow(0 0 50px rgba(0,242,254,0.8)); }
+        }
+
+        .subtitle {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 13px;
+            color: rgba(0,242,254,0.55);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-top: 18px;
+            margin-bottom: 4px;
+        }
+
+        /* ── SCANLINE OVERLAY ON SCREEN ── */
+        .scanlines {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 3px,
+                rgba(0,0,0,0.08) 3px,
+                rgba(0,0,0,0.08) 4px
+            );
+            border-radius: inherit;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* ── BUTTON PEDESTAL ── */
+        .btn-wrap {
+            margin-top: -2px;
+            position: relative;
+            z-index: 11;
+        }
+
+        .btn-pedestal {
+            width: 320px;
+            height: 18px;
+            background: linear-gradient(90deg,
+                transparent,
+                rgba(0,242,254,0.1) 20%,
+                rgba(0,30,50,0.9) 40%,
+                rgba(0,30,50,0.9) 60%,
+                rgba(0,242,254,0.1) 80%,
+                transparent
+            );
+            border-left: 1px solid rgba(0,242,254,0.2);
+            border-right: 1px solid rgba(0,242,254,0.2);
+            margin: 0 auto;
+        }
+
+        .launch-btn {
+            display: block;
+            margin: 0 auto;
+            padding: 18px 56px;
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: #ffffff;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            outline: none;
+            position: relative;
+            overflow: hidden;
+
+            background: rgba(0, 20, 35, 0.85);
+            border: 1px solid rgba(0,242,254,0.5);
+
+            /* Notched corner effect */
+            clip-path: polygon(
+                8px 0%, calc(100% - 8px) 0%,
+                100% 8px, 100% calc(100% - 8px),
+                calc(100% - 8px) 100%, 8px 100%,
+                0% calc(100% - 8px), 0% 8px
+            );
+
+            box-shadow:
+                0 0 25px rgba(0,242,254,0.2),
+                inset 0 0 15px rgba(0,242,254,0.05),
+                inset 0 1px 0 rgba(255,255,255,0.1);
+
+            transition: all 0.3s ease;
+        }
+
+        /* Dashed border corners */
+        .launch-btn::before {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border: 1px dashed rgba(0,242,254,0.2);
+            clip-path: polygon(
+                6px 0%, calc(100% - 6px) 0%,
+                100% 6px, 100% calc(100% - 6px),
+                calc(100% - 6px) 100%, 6px 100%,
+                0% calc(100% - 6px), 0% 6px
+            );
+            pointer-events: none;
+        }
+
+        /* Shimmer sweep */
+        .launch-btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 60%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .launch-btn:hover {
+            background: rgba(0, 40, 60, 0.9);
+            border-color: rgba(0,242,254,0.9);
+            box-shadow:
+                0 0 50px rgba(0,242,254,0.5),
+                inset 0 0 25px rgba(0,242,254,0.1),
+                inset 0 1px 0 rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+        }
+
+        .launch-btn:hover::after { left: 140%; }
+
+        /* ── AMBIENT PARTICLES ── */
+        .particles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 3px; height: 3px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 6px var(--cyan);
+            animation: rise var(--dur, 8s) linear infinite;
+            animation-delay: var(--del, 0s);
+            left: var(--x, 50%);
+            bottom: -10px;
+            opacity: 0;
+        }
+
+        @keyframes rise {
+            0%   { transform: translateY(0) scale(1); opacity: 0; }
+            10%  { opacity: 0.7; }
+            90%  { opacity: 0.3; }
+            100% { transform: translateY(-100vh) scale(0.3); opacity: 0; }
+        }
+
+        /* ── TOP BINARY TICKER ── */
+        .binary-ticker {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            border-bottom: 1px solid rgba(0,242,254,0.06);
+            background: rgba(0,10,20,0.5);
+        }
+
+        .ticker-inner {
+            display: flex;
+            gap: 24px;
+            white-space: nowrap;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 10px;
+            color: rgba(0,242,254,0.25);
+            letter-spacing: 2px;
+            animation: tickerScroll 30s linear infinite;
+        }
+
+        @keyframes tickerScroll {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* ── CORNER HUD MARKS ── */
+        .corner-mark {
+            position: absolute;
+            width: 20px; height: 20px;
+            border-color: rgba(0,242,254,0.35);
+            border-style: solid;
+        }
+        .corner-mark.tl { top: 40px; left: 20px; border-width: 2px 0 0 2px; }
+        .corner-mark.tr { top: 40px; right: 20px; border-width: 2px 2px 0 0; }
+        .corner-mark.bl { bottom: 20px; left: 20px; border-width: 0 0 2px 2px; }
+        .corner-mark.br { bottom: 20px; right: 20px; border-width: 0 2px 2px 0; }
+
+        /* ── BOTTOM AMBIENT GLOW ── */
+        .bottom-glow {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 35%;
+            background: linear-gradient(to top,
+                rgba(0,40,60,0.4) 0%,
+                transparent 100%
+            );
+            pointer-events: none;
+        }
+
+        /* Left/right ambient color bleed */
+        .side-glow-left {
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            width: 35%;
+            background: radial-gradient(ellipse at left center,
+                rgba(0,80,120,0.4) 0%,
+                transparent 70%
+            );
+            pointer-events: none;
+        }
+
+        .side-glow-right {
+            position: absolute;
+            top: 0; right: 0; bottom: 0;
+            width: 35%;
+            background: radial-gradient(ellipse at right center,
+                rgba(100,0,80,0.35) 0%,
+                transparent 70%
+            );
+            pointer-events: none;
+        }
+
+        /* ================= RESPONSIVE ================= */
+
+        /* Make scene always fill viewport */
+        @media (max-width: 900px) {
+            body { overflow: hidden; }
+
+            .scene {
+                width: 100vw;
+                height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .hud-left, .hud-right { display: none; }
+
+            .holo-screen {
+                width: 82vw;
+                padding: 36px 24px 32px;
+                border-radius: 20px 20px 8px 8px / 8px 8px 8px 8px;
+            }
+
+            .main-title {
+                font-size: clamp(28px, 9vw, 56px);
+                letter-spacing: 2px;
+            }
+
+            .subtitle {
+                font-size: 10px;
+                letter-spacing: 2px;
+                margin-top: 12px;
+            }
+
+            .launch-btn {
+                padding: 14px 30px;
+                font-size: 11px;
+                letter-spacing: 3px;
+            }
+
+            .btn-pedestal { width: 75vw; }
+
+            .racks.left, .racks.right { width: 16%; }
+            .rack-column { padding: 8px 2px; }
+            .rack-column:nth-child(n+3) { display: none; }
+
+            .platform, .platform-solid { width: 70vw; }
+
+            .corner-mark { width: 14px; height: 14px; }
+            .corner-mark.tl { top: 34px; left: 10px; }
+            .corner-mark.tr { top: 34px; right: 10px; }
+            .corner-mark.bl { bottom: 10px; left: 10px; }
+            .corner-mark.br { bottom: 10px; right: 10px; }
+        }
+
+        @media (max-width: 480px) {
+            .holo-screen {
+                width: 72vw;
+                padding: 28px 18px 24px;
+            }
+
+            .main-title {
+                font-size: clamp(22px, 10vw, 40px);
+                letter-spacing: 1px;
+            }
+
+            .subtitle { font-size: 9px; letter-spacing: 1.5px; }
+
+            .launch-btn {
+                padding: 12px 22px;
+                font-size: 10px;
+                letter-spacing: 2px;
+            }
+
+            .racks.left, .racks.right { width: 12%; }
+            .rack-column:nth-child(n+2) { display: none; }
+
+            .binary-ticker { height: 22px; }
+            .ticker-inner { font-size: 8px; }
+
+            .floor { height: 35%; }
+            .platform  { bottom: 22%; width: 60vw; }
+            .platform-solid { bottom: 22%; width: 50vw; }
+        }
+/* =========================================
+   MOBILE OPTIMIZATION
+========================================= */
+
+@media (max-width: 768px) {
+
+    body {
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    .scene {
+        padding: 20px;
+        min-height: 100vh;
+    }
+
+    /* Hide heavy side racks on phones */
+    .racks.left,
+    .racks.right {
+        display: none;
+    }
+
+    /* Main holo screen */
+    .holo-screen {
+        width: 100%;
+        max-width: 92vw;
+        padding: 26px 18px;
+        border-radius: 18px;
+    }
+
+    .main-title {
+        font-size: clamp(28px, 10vw, 48px);
+        line-height: 1.1;
+        letter-spacing: 2px;
+    }
+
+    .subtitle {
+        font-size: 10px;
+        letter-spacing: 2px;
+        margin-top: 12px;
+    }
+
+    /* Button */
+    .launch-btn {
+        width: 100%;
+        max-width: 280px;
+        padding: 14px 20px;
+        font-size: 10px;
+        letter-spacing: 2px;
+    }
+
+    .btn-pedestal {
+        width: 80vw;
+        max-width: 280px;
+    }
+
+    /* Hide floating HUDs */
+    .hud-left,
+    .hud-right {
+        display: none;
+    }
+
+    /* Reduce giant platform glow */
+    .platform {
+        width: 70vw;
+    }
+
+    .platform-solid {
+        width: 50vw;
+    }
+
+    /* Smaller particles */
+    .particle {
+        width: 2px;
+        height: 2px;
+    }
+
+    /* Reduce glow intensity for performance */
+    .main-title {
+        animation: none;
+    }
+
+    .binary-ticker {
+        height: 22px;
+    }
+
+    .ticker-inner {
+        font-size: 8px;
+    }
+}
+
+/* Tiny phones */
+@media (max-width: 420px) {
+
+    .main-title {
+        font-size: 24px;
+    }
+
+    .subtitle {
+        font-size: 8px;
+        letter-spacing: 1px;
+    }
+
+    .launch-btn {
+        font-size: 9px;
+        padding: 12px 16px;
+    }
+
+    .corner-mark {
+        width: 10px;
+        height: 10px;
+    }
+}
+    </style>
+</head>
+<body>
+
+<div class="scene">
+
+    <!-- Ambient color bleeds -->
+    <div class="side-glow-left"></div>
+    <div class="side-glow-right"></div>
+    <div class="bottom-glow"></div>
+
+    <!-- Binary ticker top bar -->
+    <div class="binary-ticker">
+        <div class="ticker-inner">
+            <span>SYS::INIT &nbsp; 10110010 &nbsp; BIOMETRIC_MODULE_LOADED &nbsp; 01001101 &nbsp; QUANTUM_SCAN_READY &nbsp; 11001010 &nbsp; BMI_ENGINE_v4.2 &nbsp; 00110101 &nbsp; HEALTH_DIAGNOSTICS_ONLINE &nbsp; 10100011 &nbsp; AWAITING_OPERATOR</span>
+            <span>SYS::INIT &nbsp; 10110010 &nbsp; BIOMETRIC_MODULE_LOADED &nbsp; 01001101 &nbsp; QUANTUM_SCAN_READY &nbsp; 11001010 &nbsp; BMI_ENGINE_v4.2 &nbsp; 00110101 &nbsp; HEALTH_DIAGNOSTICS_ONLINE &nbsp; 10100011 &nbsp; AWAITING_OPERATOR</span>
+        </div>
+    </div>
+
+    <!-- Corner HUD marks -->
+    <div class="corner-mark tl"></div>
+    <div class="corner-mark tr"></div>
+    <div class="corner-mark bl"></div>
+    <div class="corner-mark br"></div>
+
+    <!-- SERVER RACKS LEFT -->
+    <div class="racks left" id="racksLeft"></div>
+
+    <!-- SERVER RACKS RIGHT -->
+    <div class="racks right" id="racksRight"></div>
+
+    <!-- FLOOR GRID -->
+    <div class="floor">
+        <div class="floor-grid"></div>
+    </div>
+
+    <!-- PLATFORM GLOW -->
+    <div class="platform"></div>
+    <div class="platform-solid"></div>
+
+    <!-- PARTICLES -->
+    <div class="particles" id="particles"></div>
+
+    <!-- MAIN SCREEN -->
+    <div class="screen-wrap">
+        <div class="holo-screen">
+            <div class="scanlines"></div>
+
+            <!-- Floating HUD panels -->
+            <div class="hud-left">
+                <div class="hud-panel">
+                    <svg class="waveform" viewBox="0 0 150 40">
+                        <polyline points="0,20 10,10 20,28 30,8 40,25 50,15 60,30 70,12 80,22 90,5 100,20 110,18 120,28 130,10 150,20"
+                            fill="none" stroke="rgba(0,242,254,0.7)" stroke-width="1.5"/>
+                    </svg>
+                </div>
+                <div class="hud-panel" style="padding:8px;">
+                    <div class="hud-line" style="width:70%; opacity:0.8;"></div>
+                    <div class="hud-line" style="width:50%; opacity:0.5; margin-top:6px;"></div>
+                    <div class="hud-line" style="width:85%; opacity:0.4; margin-top:6px;"></div>
+                </div>
+            </div>
+
+            <div class="hud-right">
+                <div class="hud-panel">
+                    <svg class="waveform" viewBox="0 0 150 40">
+                        <polyline points="0,25 15,15 25,30 35,10 50,22 65,8 75,28 90,18 100,5 115,25 130,12 150,20"
+                            fill="none" stroke="rgba(0,242,254,0.6)" stroke-width="1.5"/>
+                    </svg>
+                </div>
+                <div class="hud-panel" style="padding:8px;">
+                    <div style="font-family:'Share Tech Mono',monospace; font-size:9px; color:rgba(0,242,254,0.5); letter-spacing:1px;">
+                        <div style="margin-bottom:4px;">MASS &nbsp;&nbsp; ▓▓▓▓▓░░</div>
+                        <div style="margin-bottom:4px;">HEIGHT &nbsp; ▓▓▓▓░░░</div>
+                        <div>INDEX &nbsp;&nbsp; ▓▓▓░░░░</div>
+                    </div>
+                </div>
+            </div>
+
+            <h1 class="main-title">BMI CORE<br>ENGINE</h1>
+            <p class="subtitle">Quantum Metric Diagnostics &amp; Interface</p>
+        </div>
+
+        <!-- Pedestal + button -->
+        <div class="btn-wrap">
+            <div class="btn-pedestal"></div>
+            <a href="/calculate">
+                <button class="launch-btn">Initialize Terminal</button>
+            </a>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/* ── Generate server racks ── */
+function buildRacks(containerId, cols, units, isCyan) {
+    const el = document.getElementById(containerId);
+    for (let c = 0; c < cols; c++) {
+        const col = document.createElement('div');
+        col.className = 'rack-column';
+        for (let u = 0; u < units; u++) {
+            const unit = document.createElement('div');
+            unit.className = 'rack-unit';
+            const dur  = (2 + Math.random() * 5).toFixed(1) + 's';
+            const del  = (Math.random() * 5).toFixed(1) + 's';
+            const sdur = (3 + Math.random() * 4).toFixed(1) + 's';
+            const sdel = (Math.random() * 4).toFixed(1) + 's';
+            unit.style.setProperty('--dur',  dur);
+            unit.style.setProperty('--del',  del);
+            unit.style.setProperty('--sdur', sdur);
+            unit.style.setProperty('--sdel', sdel);
+            const scan = document.createElement('div');
+            scan.className = 'scan';
+            unit.appendChild(scan);
+            col.appendChild(unit);
+        }
+        el.appendChild(col);
+    }
+}
+
+buildRacks('racksLeft',  4, 18, true);
+buildRacks('racksRight', 4, 18, false);
+
+/* ── Particles ── */
+const particleContainer = document.getElementById('particles');
+for (let i = 0; i < 22; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.setProperty('--x',   (5 + Math.random() * 90) + '%');
+    p.style.setProperty('--dur', (6 + Math.random() * 10) + 's');
+    p.style.setProperty('--del', (Math.random() * 10) + 's');
+    if (Math.random() > 0.5) {
+        p.style.background = '#ff007f';
+        p.style.boxShadow  = '0 0 6px #ff007f';
+    }
+    particleContainer.appendChild(p);
+}
+</script>
+
+</body>
+</html>
