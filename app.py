@@ -15,7 +15,7 @@ def landing():
 # ─────────────────────────────
 @app.route("/health")
 def health():
-    return {"status": "perfect"}
+    return {"status": "healthy"}
 
 
 # ─────────────────────────────
