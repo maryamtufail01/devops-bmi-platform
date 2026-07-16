@@ -77,3 +77,9 @@ docker run -d -p 8000:8000 devops-bmi-platform
 - Nginx Reverse Proxy
 - HTTPS with Let's Encrypt
 - Monitoring and Logging
+
+---
+
+## Git Branches
+
+This project demonstrates a feature branch workflow using Git.
