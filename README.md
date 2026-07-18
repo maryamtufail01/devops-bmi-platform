@@ -27,6 +27,17 @@ A Flask-based BMI Calculator containerized with Docker to demonstrate practical 
 
 ---
 
+## Prerequisites
+
+Before running this project, make sure you have:
+
+- Git
+- Docker
+- Python 3
+
+---
+
+
 ## Project Structure
 
 ```text
