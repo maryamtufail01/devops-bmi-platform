@@ -71,7 +71,7 @@ docker run -d -p 8000:8000 devops-bmi-platform
 
 ## Future Improvements
 
-- Docker Compose
+- Docker Compose (Coming soon)
 - GitHub Actions CI/CD
 - AWS EC2 Deployment
 - Nginx Reverse Proxy
