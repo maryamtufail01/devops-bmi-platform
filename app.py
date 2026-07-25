@@ -1,6 +1,8 @@
 from flask import Flask, render_template, request
+import os
 
 app = Flask(__name__)
+APP_NAME = os.getenv("APP_NAME", "BMI Calculator")
 
 # ─────────────────────────────
 # Landing Page
